@@ -824,7 +824,8 @@
                   <button class="btn btn-secondary" onclick="sendCampaignTest()">Send Test to Me</button>
                 </div>
                 <button class="btn btn-primary" style="width:100%;margin-bottom:16px;" onclick="sendCampaignNow()">Send to Audience Now</button>
-                <div class="form-row" style="align-items:end;margin-bottom:0;">
+                <!-- Scheduling is off (see .github/workflows/process-scheduled-campaigns.yml). -->
+                <div class="form-row" style="display:none;align-items:end;margin-bottom:0;">
                   <div class="form-group">
                     <label class="form-label">Schedule For</label>
                     <input class="form-input" style="width:100%;" type="datetime-local" id="mkt-camp-schedule-at">
