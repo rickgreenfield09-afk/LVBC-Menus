@@ -4,6 +4,10 @@
     { "source": "/member", "destination": "/member/", "permanent": false }
   ],
   "functions": {
+    "api/render-pdf.js": {
+      "maxDuration": 120,
+      "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
+    },
     "api/email-bingo-game.js": {
       "maxDuration": 120,
       "includeFiles": "node_modules/@sparticuz/chromium/bin/**"

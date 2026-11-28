@@ -834,7 +834,8 @@ async function saveCoffeeGuide() {
 // ── MENU GENERATOR (print-ready HTML, opened in a new tab) ──
 function fmtP(n) { return n ? '$' + Number(n).toFixed(2) : ''; }
 function genStatus(msg) { const el = document.getElementById('gen-status'); if (el) el.textContent = msg; }
-function openHtml(html) {
+function openHtml(html, opts) {
+  if (isAppleTouch()) { openPdfPrint(html, opts); return; }
   const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   window.open(url, '_blank');

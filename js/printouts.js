@@ -262,6 +262,7 @@ async function printFliers(designs) {
     comps = await fetchFlipComps();
     await Promise.all(builtOnes.map(async (d) => { dataByDesign[d.id] = await fetchFlierData(d.spec.data_source, d.spec.data_count); }));
   }
-  openHtml(buildFlierHtml(designs, comps, dataByDesign));
+  // The toggles repeat the print window's helpers for the iPad PDF, which has no toolbar.
+  openHtml(buildFlierHtml(designs, comps, dataByDesign), { toggles: [{ cls: 'marks', label: 'Cut marks (half sheets)' }, { cls: 'fit', label: 'Fit inside printer margins' }] });
   flipStatus(designs.length + ' flier' + (designs.length !== 1 ? 's' : '') + ' opened for printing.');
 }

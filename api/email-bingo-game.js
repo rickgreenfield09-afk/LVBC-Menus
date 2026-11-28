@@ -10,18 +10,15 @@
 // in headless Chromium at its own CSS page size. Recipients, the
 // playlist summary and the subject line all come from the database,
 // never from the request, so this can't be used to mail anyone else.
-// While rendering, the page may only load fonts and the logo.
+// Rendering limits are in api/_lib/pdf.js.
 //
 // Requires SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
 // RESEND_API_KEY. Needs the npm deps in package.json and the longer
 // maxDuration in vercel.json.
 
-import chromium from '@sparticuz/chromium';
-import puppeteer from 'puppeteer-core';
 import { requireStaff, db } from './_lib/spotify.js';
 import { CAMPAIGN_FROM } from './_lib/campaign-send.js';
-
-const MAX_HTML_BYTES = 4 * 1024 * 1024;
+import { renderPdfs, MAX_HTML_BYTES } from './_lib/pdf.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -35,36 +32,6 @@ function fmtDate(dateStr, opts) {
   if (s.length > 10) return new Date(s).toLocaleDateString('en-US', Object.assign({ timeZone: 'America/Chicago' }, opts));
   const [y, m, d] = s.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, opts));
-}
-
-async function renderPdfs(files) {
-  const allowedHosts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', new URL(process.env.SUPABASE_URL).host]);
-  const browser = await puppeteer.launch({
-    args: await puppeteer.defaultArgs({ args: chromium.args, headless: 'shell' }),
-    defaultViewport: { width: 1280, height: 1600, deviceScaleFactor: 1 },
-    executablePath: await chromium.executablePath(),
-    headless: 'shell',
-  });
-  try {
-    const out = [];
-    for (const f of files) {
-      const page = await browser.newPage();
-      await page.setRequestInterception(true);
-      page.on('request', (r) => {
-        const url = r.url();
-        if (url.startsWith('data:') || url === 'about:blank') return r.continue();
-        try { return allowedHosts.has(new URL(url).host) ? r.continue() : r.abort(); } catch (e) { return r.abort(); }
-      });
-      await page.setContent(f.html, { waitUntil: 'networkidle0', timeout: 45000 });
-      await page.evaluate(() => document.fonts.ready);
-      const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
-      out.push({ filename: f.filename, content: Buffer.from(pdf).toString('base64'), bytes: pdf.length });
-      await page.close();
-    }
-    return out;
-  } finally {
-    await browser.close();
-  }
 }
 
 export default async function handler(req, res) {
@@ -138,7 +105,7 @@ export default async function handler(req, res) {
         to: recipients.map((r) => r.email),
         subject: 'Music bingo material for ' + night,
         html,
-        attachments: pdfs.map((p) => ({ filename: p.filename, content: p.content })),
+        attachments: pdfs.map((p) => ({ filename: p.filename, content: p.pdf.toString('base64') })),
       }),
     });
     if (!sendRes.ok) {
@@ -149,7 +116,7 @@ export default async function handler(req, res) {
 
     const sentTo = recipients.map((r) => r.email);
     await recordResult({ materials_emailed_at: new Date().toISOString(), materials_emailed_to: sentTo, materials_email_error: null });
-    return res.status(200).json({ sent_to: recipients.map((r) => r.name + ' <' + r.email + '>'), attachments: pdfs.map((p) => ({ filename: p.filename, bytes: p.bytes })) });
+    return res.status(200).json({ sent_to: recipients.map((r) => r.name + ' <' + r.email + '>'), attachments: pdfs.map((p) => ({ filename: p.filename, bytes: p.pdf.length })) });
   } catch (e) {
     await recordResult({ materials_email_error: String(e.message || e).slice(0, 500) });
     return res.status(500).json({ error: e.message || String(e) });
